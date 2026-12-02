@@ -801,7 +801,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun readExclusions(): Pair<Set<String>, Set<String>> = runCatching {
         if (!app.isReady) return@runCatching emptySet<String>() to emptySet()
         val store = app.autoSignExclusionStore
-        store.permanentKeys() to store.todayKeys(AutoSignRandomizer.todayKey())
+        // 顺序必须是（今日, 长期）：init、reconcileExclusions 的状态回写与核对
+        // 全部按这个顺序取 `.first/.second`。写成（长期, 今日）会让「长期不打卡」
+        // 拿今日集合去核对，从而误报「写入失败」并互换两个计数/开关。
+        store.todayKeys(AutoSignRandomizer.todayKey()) to store.permanentKeys()
     }.getOrDefault(emptySet<String>() to emptySet())
 
     private fun resolveQrCourse(
